@@ -54,6 +54,22 @@ cmake --build build\ninja-vcpkg --target SkiaHtmlPreviewer
   E:\Project\MyUi\page.html
 ```
 
+### 输入框对齐验证 Demo
+
+`assets/skui_input_alignment_demo/input_alignment.html` 提供左对齐、居中、右对齐三列输入框，
+包含英文数字、中文混排、空值占位、单字符、长文本和显式 Flex 对齐。使用 Skia 原生预览器运行：
+
+```powershell
+cmake --build --preset windows-vcpkg-release --target SkiaHtmlPreviewer
+.\build\windows-vcpkg\Release\SkiaHtmlPreviewer.exe `
+  --width 1080 --height 760 `
+  .\assets\skui_input_alignment_demo\input_alignment.html
+```
+
+人工验证时，点击文字开头、中间和结尾，检查插入光标是否跟随点击位置；拖选后检查高亮是否
+覆盖实际文字。用 Home、End 和左右键移动，再输入或删除字符；最后在右对齐空框和文字中间
+输入中文，检查预编辑下划线、光标与候选窗是否跟随文字。按 F5 恢复初始内容。
+
 ## 依赖
 
 项目需要 C++23，以及这些 vcpkg 包。依赖必须由目标项目自己拉取和配置，不要直接复用本仓库 `build` 目录里已经编译好的 `Skui.lib`、`SkuiWin32.lib`、`SkuiWin32Dx12.lib` 或 Skia/Yoga/Lexbor 等第三方 `.lib`。

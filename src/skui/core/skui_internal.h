@@ -944,6 +944,7 @@ private:
                             SkColor color);
     void drawInputCompositionUnderline(SkCanvas& canvas, const Node& node);
     void drawInputCaret(SkCanvas& canvas, const Node& node);
+    float inputTextStartX(const Node& node);
     void beginBitmapFrame();
     void endBitmapFrame();
     void requestLazyBitmapImageIfNeeded(SkCanvas& canvas,

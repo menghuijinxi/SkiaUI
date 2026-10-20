@@ -299,6 +299,133 @@ bool expect(bool condition, std::string_view message) {
     return true;
 }
 
+bool testAlignedInput(const skui::RuntimeOptions& options) {
+    constexpr std::string_view kDocument = R"html(
+<html><head><style>
+  .root { position:relative; width:140px; height:90px; background:#000000; }
+  input {
+    position:absolute; left:10px; top:10px; width:120px; height:34px;
+    box-sizing:border-box; padding:4px 8px; border:0;
+    background:#112233; color:#ffffff; font:16px Consolas;
+  }
+</style></head><body><div class="root">
+  <input id="field" value="MMMM" placeholder="search">
+</div></body></html>
+)html";
+    constexpr std::array<std::string_view, 5> kAlignments = {
+        "text-align:left",
+        "text-align:center",
+        "text-align:right",
+        "display:flex;justify-content:center",
+        "display:flex;justify-content:flex-end",
+    };
+
+    bool ok = true;
+    for (const std::string_view alignment : kAlignments) {
+        skui::Runtime runtime(options);
+        runtime.resize(kWidth, kHeight, 1.0f);
+        if (!runtime.loadDocumentFromString(kDocument) ||
+            !runtime.setStyleById("field", alignment)) {
+            return expect(false, "aligned input document should load");
+        }
+
+        std::vector<uint32_t> pixels;
+        if (!renderPixels(runtime, pixels)) {
+            return false;
+        }
+        int textLeft = kWidth;
+        int textRight = 0;
+        for (int y = 10; y < 44; ++y) {
+            for (int x = 10; x < 130; ++x) {
+                if (isBrightPixel(pixelAt(pixels, x, y))) {
+                    textLeft = std::min(textLeft, x);
+                    textRight = std::max(textRight, x);
+                }
+            }
+        }
+        ok = expect(textLeft < textRight, "aligned input should draw its text") && ok;
+        ok = expect(runtime.collapseSelection("field", 0),
+                    "aligned input should accept a caret at the start") &&
+             ok;
+        const std::optional<skui::LayoutRect> startCaret = runtime.editingCaretRect();
+        ok =
+            expect(startCaret.has_value() && startCaret->x >= static_cast<float>(textLeft) - 3.0f &&
+                       startCaret->x <= static_cast<float>(textLeft) + 1.0f,
+                   "aligned input start caret should follow the drawn text") &&
+            ok;
+        ok = expect(runtime.collapseSelection("field", 4),
+                    "aligned input should accept a caret at the end") &&
+             ok;
+        const std::optional<skui::LayoutRect> endCaret = runtime.editingCaretRect();
+        ok = expect(endCaret.has_value() && endCaret->x >= static_cast<float>(textRight) - 1.0f &&
+                        endCaret->x <= static_cast<float>(textRight) + 4.0f,
+                    "aligned input end caret should follow the drawn text") &&
+             ok;
+
+        const float middleX = static_cast<float>(textLeft + textRight) * 0.5f;
+        sendMouse(runtime, skui::EventType::MouseDown, middleX, 27.0f);
+        sendMouse(runtime, skui::EventType::MouseUp, middleX, 27.0f);
+        ok = expect(runtime.selection().focusOffset == 2,
+                    "clicking the aligned text midpoint should select its midpoint") &&
+             ok;
+        const std::optional<skui::LayoutRect> clickedCaret = runtime.editingCaretRect();
+        ok = expect(clickedCaret.has_value() && clickedCaret->x >= middleX - 3.0f &&
+                        clickedCaret->x <= middleX + 3.0f,
+                    "aligned input caret should stay at the mouse click") &&
+             ok;
+
+        sendMouse(runtime, skui::EventType::MouseDown, static_cast<float>(textLeft) - 2.0f, 27.0f);
+        sendMouse(runtime, skui::EventType::MouseMove, static_cast<float>(textRight) + 3.0f, 27.0f);
+        sendMouse(runtime, skui::EventType::MouseUp, static_cast<float>(textRight) + 3.0f, 27.0f);
+        const skui::Selection selected = runtime.selection();
+        ok = expect(selected.range.has_value() && selected.range->startOffset == 0 &&
+                        selected.range->endOffset == 4,
+                    "dragging across aligned input text should select the text") &&
+             ok;
+        ok = renderPixels(runtime, pixels) && ok;
+        ok = expect(isChromaticPixel(pixelAt(pixels, static_cast<int>(middleX), 18)),
+                    "aligned input selection should highlight the drawn text") &&
+             ok;
+
+        ok = expect(runtime.collapseSelection("field", 4),
+                    "aligned input should collapse selection before IME") &&
+             ok;
+        sendIme(runtime, skui::EventType::ImeComposition, "MM");
+        const std::optional<skui::LayoutRect> composingCaret = runtime.editingCaretRect();
+        const float advance = startCaret.has_value() && endCaret.has_value()
+                                  ? (endCaret->x - startCaret->x) * 0.25f
+                                  : 0.0f;
+        const bool centered = alignment.find("center") != std::string_view::npos;
+        const bool rightAligned = alignment.find("right") != std::string_view::npos ||
+                                  alignment.find("flex-end") != std::string_view::npos;
+        const float expectedEnd =
+            endCaret.has_value()
+                ? endCaret->x + (rightAligned ? 0.0f : (centered ? advance : 2.0f * advance))
+                : 0.0f;
+        ok = expect(composingCaret.has_value() && composingCaret->x >= expectedEnd - 1.5f &&
+                        composingCaret->x <= expectedEnd + 1.5f,
+                    "aligned input IME caret should use the composed text alignment") &&
+             ok;
+        ok = renderPixels(runtime, pixels) && ok;
+        const int underlineX = static_cast<int>(expectedEnd - advance);
+        ok = expect(countBrightPixels(pixels, underlineX, 35, underlineX + 1, 39) > 0,
+                    "aligned input IME underline should follow the composed text") &&
+             ok;
+        sendIme(runtime, skui::EventType::ImeEnd);
+
+        ok = expect(runtime.setValueById("field", ""),
+                    "aligned input should accept an empty value") &&
+             ok;
+        const std::optional<skui::LayoutRect> emptyCaret = runtime.editingCaretRect();
+        const float expectedEmptyX = rightAligned ? 121.0f : (centered ? 70.0f : 18.0f);
+        ok = expect(emptyCaret.has_value() && emptyCaret->x >= expectedEmptyX - 1.0f &&
+                        emptyCaret->x <= expectedEmptyX + 1.0f,
+                    "empty input caret should follow alignment independently of placeholder") &&
+             ok;
+    }
+    return ok;
+}
+
 bool testRichClipboard(const skui::RuntimeOptions& baseOptions) {
     constexpr std::string_view kClipboardHtml = R"html(
 <html><body>
@@ -3467,6 +3594,7 @@ html, body, .surface {
     ok = expect(inputNormal != inputFocused, "input:focus should change rendered output") && ok;
     ok = expect(inputEvents == 17, "input text changes and undo should emit Input events") && ok;
     ok = expect(inputValue == "ax ok中", "single-line input should handle selection, clipboard, double-click, and IME commit") && ok;
+    ok = testAlignedInput(options) && ok;
 
     constexpr std::string_view selectableHtml = R"html(
 <!doctype html>

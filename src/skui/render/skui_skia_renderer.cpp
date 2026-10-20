@@ -478,6 +478,12 @@ bool isTextareaNode(const Node& node) {
     return node.tag == "textarea";
 }
 
+std::string composedTextValue(const Node& node) {
+    std::string value = node.value;
+    value.insert(std::min(node.cursorIndex, value.size()), node.compositionText);
+    return value;
+}
+
 bool usesWrappedTextLines(const Node& node) {
     return node.tag == "selectable" ||
            isTextareaNode(node) ||
@@ -2693,6 +2699,13 @@ bool SkiaRenderer::drawSvgDom(SkCanvas& canvas, const std::string& svg, const Re
     return true;
 }
 
+float SkiaRenderer::inputTextStartX(const Node& node) {
+    if (node.compositionText.empty()) {
+        return textStartX(node, node.value);
+    }
+    return textStartX(node, composedTextValue(node));
+}
+
 void SkiaRenderer::drawInputSelection(SkCanvas& canvas, const Node& node) {
     const Node* editingHost = contentEditableEditingHost(&node);
     const bool selectionVisible = node.editingFocused ||
@@ -2769,7 +2782,7 @@ void SkiaRenderer::drawInputSelection(SkCanvas& canvas, const Node& node) {
             : textWidth(std::string_view(node.value.data(), start), node.style);
         const float selected = textWidth(
             std::string_view(node.value.data() + start, end - start), node.style);
-        const float x = std::max(content.left(), content.left() + before);
+        const float x = inputTextStartX(node) + before;
         const float right = std::min(content.right(), x + selected);
         if (right > x) {
             const float selectionHeight = lineHeightForNode(node);
@@ -2885,10 +2898,7 @@ void SkiaRenderer::drawText(SkCanvas& canvas, const Node& node) {
     if (inputPlaceholder) {
         value = &node.placeholder;
     } else if (hasComposition) {
-        const size_t cursor = std::min(node.cursorIndex, node.value.size());
-        compositionValue = node.value.substr(0, cursor);
-        compositionValue += node.compositionText;
-        compositionValue += node.value.substr(cursor);
+        compositionValue = composedTextValue(node);
         value = &compositionValue;
     } else {
         value = !node.value.empty() ? &node.value : &node.text;
@@ -3091,6 +3101,7 @@ void SkiaRenderer::drawInputCompositionUnderline(SkCanvas& canvas, const Node& n
     const size_t cursor = std::min(node.cursorIndex, node.value.size());
     const SkRect content = contentRectForText(node);
     size_t lineStart = 0;
+    float lineX = content.left() - node.scrollX;
     float lineTop = content.top();
     float lineHeight = content.height();
     if (isTextareaNode(node) || isContentEditableTextNode(node)) {
@@ -3103,6 +3114,8 @@ void SkiaRenderer::drawInputCompositionUnderline(SkCanvas& canvas, const Node& n
                 break;
             }
         }
+    } else {
+        lineX = inputTextStartX(node);
     }
     const float before = cursor == lineStart
         ? 0.0f
@@ -3110,7 +3123,7 @@ void SkiaRenderer::drawInputCompositionUnderline(SkCanvas& canvas, const Node& n
                                     cursor - lineStart),
                     node.style);
     const float width = textWidth(node.compositionText, node.style);
-    const float x = content.left() - node.scrollX + before;
+    const float x = lineX + before;
     const float right = std::min(content.right(), x + width);
     if (right <= x) {
         return;
@@ -3132,6 +3145,7 @@ std::optional<Rect> SkiaRenderer::inputCaretRect(const Node& node) {
     const size_t cursor = std::min(node.cursorIndex, node.value.size());
     const SkRect content = contentRectForText(node);
     size_t lineStart = 0;
+    float lineX = content.left() - node.scrollX;
     float lineTop = content.top();
     float lineHeight = content.height();
     if (isTextareaNode(node) || isContentEditableTextNode(node)) {
@@ -3144,13 +3158,15 @@ std::optional<Rect> SkiaRenderer::inputCaretRect(const Node& node) {
                 break;
             }
         }
+    } else {
+        lineX = inputTextStartX(node);
     }
-    std::string_view before(node.value.data() + lineStart, cursor - lineStart);
+    const std::string_view before(node.value.data() + lineStart, cursor - lineStart);
     float caretOffset = before.empty() ? 0.0f : textWidth(before, node.style);
     if (!node.compositionText.empty()) {
         caretOffset += textWidth(node.compositionText, node.style);
     }
-    const float x = std::min(content.right() - 1.0f, content.left() - node.scrollX + caretOffset);
+    const float x = std::min(content.right() - 1.0f, lineX + caretOffset);
     const float caretHeight = std::max(12.0f, node.style.fontSize * 1.18f);
     const float y0 = lineTop + (lineHeight - caretHeight) * 0.5f;
     return Rect{x, y0, 1.25f, caretHeight};

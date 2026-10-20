@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>输入框对齐验证</title>
+  <style>
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      background: #f3f5f7;
+      color: #20252b;
+      font: 16px "Microsoft YaHei", sans-serif;
+    }
+    .screen {
+      width: 100%;
+      height: 100%;
+      box-sizing: border-box;
+      padding: 28px;
+      overflow: auto;
+    }
+    .heading {
+      height: 42px;
+      font-size: 24px;
+      font-weight: bold;
+    }
+    .columns {
+      display: flex;
+      flex-direction: row;
+      gap: 24px;
+      width: 100%;
+      padding-top: 16px;
+    }
+    .column {
+      flex: 1;
+      min-width: 0;
+    }
+    .column-title {
+      height: 42px;
+      font-size: 18px;
+      font-weight: bold;
+      border-bottom: 2px solid #b8c1ca;
+      margin-bottom: 16px;
+    }
+    .center .column-title {
+      border-color: #28836b;
+    }
+    .right .column-title {
+      border-color: #2672d3;
+    }
+    .sample {
+      width: 100%;
+      height: 84px;
+    }
+    .label {
+      height: 24px;
+      color: #59636e;
+      font-size: 13px;
+    }
+    input {
+      width: 100%;
+      height: 42px;
+      box-sizing: border-box;
+      padding: 8px 12px;
+      border: 1px solid #aeb8c3;
+      border-radius: 4px;
+      background: #ffffff;
+      color: #20252b;
+      font: 16px "Microsoft YaHei", sans-serif;
+    }
+    input:hover {
+      border-color: #627488;
+    }
+    input:focus {
+      border-color: #2672d3;
+      background: #f5faff;
+    }
+    .left input {
+      text-align: left;
+    }
+    .center input {
+      text-align: center;
+    }
+    .right input {
+      text-align: right;
+    }
+    .flex-input {
+      display: flex;
+    }
+    .left .flex-input {
+      justify-content: flex-start;
+    }
+    .center .flex-input {
+      justify-content: center;
+    }
+    .right .flex-input {
+      justify-content: flex-end;
+    }
+    @media (max-width: 760px) {
+      .screen {
+        padding: 20px;
+      }
+      .columns {
+        flex-direction: column;
+      }
+      .column {
+        flex: none;
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="screen">
+    <div class="heading">输入框对齐验证</div>
+    <div class="columns">
+      <div class="column left">
+        <div class="column-title">左对齐</div>
+        <div class="sample">
+          <div class="label">英文与数字</div>
+          <input id="left-latin" value="Hello Skia 12345">
+        </div>
+        <div class="sample">
+          <div class="label">中文与混合文本</div>
+          <input id="left-chinese" value="中文输入测试 ABC 123">
+        </div>
+        <div class="sample">
+          <div class="label">空值与占位文字</div>
+          <input id="left-empty" placeholder="中文输入法">
+        </div>
+        <div class="sample">
+          <div class="label">单个字符</div>
+          <input id="left-short" value="A">
+        </div>
+        <div class="sample">
+          <div class="label">长文本</div>
+          <input id="left-long" value="0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789">
+        </div>
+        <div class="sample">
+          <div class="label">Flex 对齐</div>
+          <input id="left-flex" class="flex-input" value="Flex 中文 ABC 123">
+        </div>
+      </div>
+      <div class="column center">
+        <div class="column-title">居中</div>
+        <div class="sample">
+          <div class="label">英文与数字</div>
+          <input id="center-latin" value="Hello Skia 12345">
+        </div>
+        <div class="sample">
+          <div class="label">中文与混合文本</div>
+          <input id="center-chinese" value="中文输入测试 ABC 123">
+        </div>
+        <div class="sample">
+          <div class="label">空值与占位文字</div>
+          <input id="center-empty" placeholder="中文输入法">
+        </div>
+        <div class="sample">
+          <div class="label">单个字符</div>
+          <input id="center-short" value="A">
+        </div>
+        <div class="sample">
+          <div class="label">长文本</div>
+          <input id="center-long" value="0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789">
+        </div>
+        <div class="sample">
+          <div class="label">Flex 对齐</div>
+          <input id="center-flex" class="flex-input" value="Flex 中文 ABC 123">
+        </div>
+      </div>
+      <div class="column right">
+        <div class="column-title">右对齐</div>
+        <div class="sample">
+          <div class="label">英文与数字</div>
+          <input id="right-latin" value="Hello Skia 12345">
+        </div>
+        <div class="sample">
+          <div class="label">中文与混合文本</div>
+          <input id="right-chinese" value="中文输入测试 ABC 123">
+        </div>
+        <div class="sample">
+          <div class="label">空值与占位文字</div>
+          <input id="right-empty" placeholder="中文输入法">
+        </div>
+        <div class="sample">
+          <div class="label">单个字符</div>
+          <input id="right-short" value="A">
+        </div>
+        <div class="sample">
+          <div class="label">长文本</div>
+          <input id="right-long" value="0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789">
+        </div>
+        <div class="sample">
+          <div class="label">Flex 对齐</div>
+          <input id="right-flex" class="flex-input" value="Flex 中文 ABC 123">
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
