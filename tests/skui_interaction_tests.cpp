@@ -426,6 +426,40 @@ bool testAlignedInput(const skui::RuntimeOptions& options) {
     return ok;
 }
 
+bool testReadOnlyMultilineDrag(const skui::RuntimeOptions& options) {
+    constexpr std::string_view html = R"html(
+<html><head><style>html, body { margin:0; width:240px; height:180px; }</style></head><body>
+  <div id="drag-host" contenteditable="true" aria-readonly="true"
+       style="display:flex;flex-direction:column;width:120px;height:140px">
+    <selectable id="lines" style="width:100px;font-size:16px;line-height:1.25"
+        value="abc&#10;def&#10;ghi"></selectable>
+    <img contenteditable="false" style="width:60px;height:24px">
+  </div>
+</body></html>)html";
+    skui::Runtime runtime(options);
+    runtime.resize(240, 180, 1.0f);
+    if (!expect(runtime.loadDocumentFromString(html, ""), "mixed document should load")) {
+        return false;
+    }
+    const auto drag = [&](float from, float to) {
+        sendMouse(runtime, skui::EventType::MouseDown, 2.0f, from);
+        sendMouse(runtime, skui::EventType::MouseMove, 2.0f, to);
+        sendMouse(runtime, skui::EventType::MouseUp, 2.0f, to);
+        return runtime.selection();
+    };
+    const auto forward = drag(9.0f, 49.0f);
+    const auto backward = drag(49.0f, 9.0f);
+    bool ok = expect(forward.anchorOffset == 0 && forward.focusOffset == 8 &&
+                         backward.anchorOffset == 8 && backward.focusOffset == 0,
+                     "read-only mixed document drag should hit distinct visual lines");
+    ok = expect(runtime.setValueById("lines", "多行文本加图片的情况下也可以选择跨行内容"),
+                "wrapped mixed text should be editable by the host") && ok;
+    const auto wrapped = drag(9.0f, 29.0f);
+    return expect(wrapped.anchorOffset == 0 && wrapped.focusOffset >= 3 &&
+                      wrapped.focusOffset % 3 == 0 && wrapped.focusNodeId == "lines",
+                  "wrapped Chinese text should select by visual line and UTF-8 boundary") && ok;
+}
+
 bool testRichClipboard(const skui::RuntimeOptions& baseOptions) {
     constexpr std::string_view kClipboardHtml = R"html(
 <html><body>
@@ -2025,6 +2059,15 @@ html, body, .surface {
                                               0);
             ok = expect(!composingKeyUpResult.has_value(),
                         "win32 adapter should pass composing key up to the IME") && ok;
+            const auto before = keyboardRuntime.editingCaretRect();
+            sendIme(keyboardRuntime, skui::EventType::ImeComposition, "ssssss");
+            const auto during = keyboardRuntime.editingCaretRect();
+            const auto cancelled =
+                keyboardAdapter.handleMessage(window.hwnd(), WM_IME_COMPOSITION, 0, 0);
+            const auto after = keyboardRuntime.editingCaretRect();
+            ok = expect(cancelled.has_value() && before && during && after &&
+                            during->x > before->x && after->x == before->x,
+                        "cancel without IME end should clear preedit immediately") && ok;
             (void)keyboardAdapter.handleMessage(window.hwnd(),
                                                 WM_IME_ENDCOMPOSITION,
                                                 0,
@@ -9182,6 +9225,7 @@ html, body, .surface {
                 "an atomic-only read-only document should support dragging selection") &&
          ok;
 
+    ok = testReadOnlyMultilineDrag(options) && ok;
     ok = testRichClipboard(options) && ok;
 
     constexpr std::string_view cssRenderingParityHtml = R"html(

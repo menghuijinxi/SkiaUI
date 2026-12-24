@@ -613,6 +613,7 @@ std::optional<LRESULT> Win32EventAdapter::handleMessage(HWND hwnd,
     case WM_KILLFOCUS:
         consumedKeys_.reset();
         cancelMouseCapture();
+        suppressedImeChars_.clear();
         imeComposing_ = false;
         (void)sendImeEvent(EventType::ImeEnd);
         break;
@@ -629,7 +630,12 @@ std::optional<LRESULT> Win32EventAdapter::handleMessage(HWND hwnd,
             }
         }
         break;
+    case WM_IME_SETCONTEXT:
+        // Skia 自绘预编辑串，系统只需保留候选窗等其余界面。
+        return DefWindowProcW(hwnd, message, wParam,
+                              lParam & ~static_cast<LPARAM>(ISC_SHOWUICOMPOSITIONWINDOW));
     case WM_IME_STARTCOMPOSITION:
+        suppressedImeChars_.clear();
         imeComposing_ = true;
         updateImePosition(hwnd);
         break;
@@ -656,7 +662,11 @@ std::optional<LRESULT> Win32EventAdapter::handleMessage(HWND hwnd,
                                          : EventType::ImeEnd,
                            std::move(composition)) ||
                        consumed;
-        } else if (lParam & GCS_RESULTSTR) {
+        } else if ((lParam & GCS_RESULTSTR) != 0 ||
+                   (lParam & (GCS_COMPREADSTR | GCS_COMPREADATTR | GCS_COMPREADCLAUSE |
+                              GCS_COMPATTR | GCS_COMPCLAUSE | GCS_CURSORPOS | GCS_DELTASTART |
+                              GCS_RESULTREADSTR | GCS_RESULTREADCLAUSE | GCS_RESULTCLAUSE)) == 0) {
+            // 部分输入法取消合成时只发空的 WM_IME_COMPOSITION。
             imeComposing_ = false;
             consumed = sendImeEvent(EventType::ImeEnd) || consumed;
         }

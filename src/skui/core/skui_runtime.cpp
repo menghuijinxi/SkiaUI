@@ -3959,6 +3959,10 @@ public:
     }
 
     size_t editableIndexAtPoint(const Node& input, float x, float y) {
+        // 图文文档的段落可能自动折行，命中必须复用绘制时的分行和滚动坐标。
+        if (isContentEditableTextNode(input)) {
+            return selectableIndexAtPoint(input, x, y);
+        }
         if (!isTextareaNode(&input)) {
             return inputIndexAtX(input, x);
         }
